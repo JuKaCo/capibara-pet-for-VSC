@@ -70,6 +70,14 @@ export async function watchGit(notify: Notify, subs: vscode.Disposable[]) {
 
 // --- Tasks and terminal commands ---------------------------------------------
 
+// The bit of the terminal shell integration API (VS Code 1.93+) we use.
+interface ShellIntegrationWindow {
+  onDidEndTerminalShellExecution?: vscode.Event<{
+    exitCode: number | undefined;
+    execution: { commandLine: { value: string } };
+  }>;
+}
+
 // Terminal commands worth a reaction: test runners and builds — judged by the
 // program or its subcommand / script name, so `git commit -m "fix tests"` or
 // `cd test` don't count. Script names may carry a suffix (`test:unit`, `build-prod`).
@@ -115,9 +123,11 @@ export function watchTasks(notify: Notify, subs: vscode.Disposable[]) {
     result(label, e.exitCode === 0, notify);
   }));
 
-  // Commands typed in the integrated terminal (needs shell integration, VS Code 1.93+).
-  if (typeof vscode.window.onDidEndTerminalShellExecution === 'function') {
-    subs.push(vscode.window.onDidEndTerminalShellExecution((e) => {
+  // Commands typed in the integrated terminal (needs shell integration, VS Code 1.93+;
+  // typed here because @types/vscode is pinned to the oldest supported version).
+  const win = vscode.window as unknown as ShellIntegrationWindow;
+  if (typeof win.onDidEndTerminalShellExecution === 'function') {
+    subs.push(win.onDidEndTerminalShellExecution((e) => {
       if (e.exitCode === undefined || interrupted(e.exitCode) || !enabled('reactToTasks')) { return; }
       const label = classifyCommand(e.execution.commandLine.value);
       if (label) { result(label, e.exitCode === 0, notify); }

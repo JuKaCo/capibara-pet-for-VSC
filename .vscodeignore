@@ -6,6 +6,7 @@ node_modules/**
 **/*.map
 tsconfig.json
 .gitignore
+.nvmrc
 *.md
 !README.md
 !CHANGELOG.md

@@ -10,7 +10,8 @@
   "bugs": { "url": "https://github.com/JuKaCo/capibara-pet-for-VSC/issues" },
   "homepage": "https://github.com/JuKaCo/capibara-pet-for-VSC#readme",
   "engines": {
-    "vscode": "^1.74.0"
+    "vscode": "^1.74.0",
+    "node": ">=18"
   },
   "categories": ["Other"],
   "keywords": ["capybara", "capibara", "condor", "cóndor", "pet", "mascota", "pixel art", "illimani", "bolivia", "fun", "animation"],
@@ -330,7 +331,7 @@
     "test": "node ./node_modules/typescript/bin/tsc -p ./ --noEmit && node test/reactions.test.js && node test/view.test.js && node test/smoke.js"
   },
   "devDependencies": {
-    "@types/vscode": "^1.74.0",
+    "@types/vscode": "~1.74.0",
     "@types/node": "^18.0.0",
     "typescript": "^5.0.0"
   }

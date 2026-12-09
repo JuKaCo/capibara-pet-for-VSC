@@ -21,6 +21,12 @@ All notable changes to the **Capibara Pet** extension are documented here.
   theme while the background doesn't follow it.
 - A panel reloaded while hidden stays paused instead of animating in the background.
 
+### Development
+- `@types/vscode` is pinned to 1.74, the oldest supported VS Code, so the type check
+  catches any newer API used by mistake. The Node version is declared (`engines.node`
+  `>=18`, `.nvmrc` with 24, which CI also uses), and `package-lock.json` is back in sync
+  with `package.json`.
+
 ## [0.12.0]
 
 ### Added

@@ -2,7 +2,7 @@
 
 All notable changes to the **Capibara Pet** extension are documented here.
 
-## [Unreleased]
+## [0.12.1]
 
 ### Fixed
 - The pet only runs when **you** type: edits in the active editor count, but output
@@ -22,6 +22,9 @@ All notable changes to the **Capibara Pet** extension are documented here.
 - A panel reloaded while hidden stays paused instead of animating in the background.
 - Errors are tracked per file: switching back to a file that already had errors, or
   diagnostics being re-published, no longer scares the pet again.
+- The README's Marketplace badges (version, installs, rating) show real numbers again
+  instead of "retired badge": shields.io retired them, so they now come from
+  vsmarketplacebadges.dev.
 
 ### Development
 - `@types/vscode` is pinned to 1.74, the oldest supported VS Code, so the type check

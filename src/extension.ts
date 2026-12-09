@@ -66,6 +66,7 @@ const SHEETS: { [s: string]: SheetCfg } = {
 class CapibaraViewProvider implements vscode.WebviewViewProvider {
   public static readonly viewId = 'capibaraPet.view';
   private view?: vscode.WebviewView;
+  private sig = ''; // the current page without its nonce, to skip reloads that change nothing
   public onState?: (s: string) => void;
   public onWorld?: (w: { mode: string; weather: string; season: string; holiday: string }) => void;
 
@@ -77,11 +78,13 @@ class CapibaraViewProvider implements vscode.WebviewViewProvider {
       enableScripts: true,
       localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media')],
     };
-    view.webview.html = this.html(view.webview);
+    this.render(view.webview, true);
     // Pause the animation loop while the view is not visible (saves CPU/battery).
     view.onDidChangeVisibility(() => this.notify(view.visible ? 'resume' : 'pause'));
     // The webview reports its current mood so the status bar can mirror it.
     view.webview.onDidReceiveMessage((m) => {
+      // A page (re)loaded while the view is hidden starts paused.
+      if (m && m.type === 'ready' && !view.visible) { this.notify('pause'); }
       if (m && m.type === 'state' && this.onState) { this.onState(m.s); }
       if (m && m.type === 'world' && this.onWorld) { this.onWorld(m.w); }
     });
@@ -92,9 +95,24 @@ class CapibaraViewProvider implements vscode.WebviewViewProvider {
     this.view?.webview.postMessage({ type, text });
   }
 
-  // Rebuild the webview when settings change so size/speed/timings apply live.
+  // Rebuild the webview when settings or the theme change so size/speed/timings apply
+  // live. Reloading resets the pet, so it only happens when the page would differ
+  // (e.g. not for the status bar or reaction toggles, nor a theme change unless the
+  // background follows the theme).
   refresh() {
-    if (this.view) { this.view.webview.html = this.html(this.view.webview); }
+    if (this.view) { this.render(this.view.webview, false); }
+  }
+
+  private render(webview: vscode.Webview, force: boolean) {
+    const nonce = Array.from({ length: 32 }, () =>
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[
+        Math.floor(Math.random() * 62)
+      ]).join('');
+    const html = this.html(webview, nonce);
+    const sig = html.split(nonce).join('');
+    if (!force && sig === this.sig) { return; }
+    this.sig = sig;
+    webview.html = html;
   }
 
   private uri(webview: vscode.Webview, file: string): string {
@@ -103,7 +121,7 @@ class CapibaraViewProvider implements vscode.WebviewViewProvider {
       .toString();
   }
 
-  private html(webview: vscode.Webview): string {
+  private html(webview: vscode.Webview, nonce: string): string {
     const cfg = vscode.workspace.getConfiguration('capibaraPet');
     if (!cfg.get<boolean>('enabled', true)) {
       // Hidden: render an empty, locked-down document.
@@ -187,11 +205,6 @@ class CapibaraViewProvider implements vscode.WebviewViewProvider {
     const floorCss = sceneMode ? '#floor{display:none;}' : '';
     const esc = (t: string) =>
       t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-    const nonce = Array.from({ length: 32 }, () =>
-      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[
-        Math.floor(Math.random() * 62)
-      ]).join('');
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -534,6 +547,7 @@ ${sounds ? `<script nonce="${nonce}" src="${this.uri(webview, 'chiptune.js')}"><
   function start() { if (!timer) { timer = setInterval(KIND === 'condor' ? condorTick : tick, TICK); } }
   function stop() { if (timer) { clearInterval(timer); timer = null; } }
   start();
+  vscodeApi.postMessage({ type: 'ready' }); // the extension pauses us if the view is hidden
 
   // Click the pet: a little hop and a pixel heart floating up.
   function heart() { pix.heart(lastP || { x: snap(x), face: dir }); }
@@ -639,6 +653,15 @@ const CONDOR_MOOD: { [s: string]: string } = {
   walk: '🪶', run: '💨', jump: '💨', celebrate: '🎉', scared: '😱', coffee: '☀️', sleep: '😴',
 };
 
+// Writes a capibaraPet.* setting where it takes effect: in the workspace settings if
+// the workspace already sets it (a user-level change would be overridden there),
+// otherwise in the user settings.
+async function setSetting(key: string, value: unknown) {
+  const c = vscode.workspace.getConfiguration('capibaraPet');
+  const inWorkspace = c.inspect(key)?.workspaceValue !== undefined;
+  await c.update(key, value, inWorkspace ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global);
+}
+
 export function activate(context: vscode.ExtensionContext) {
   const provider = new CapibaraViewProvider(context.extensionUri);
 
@@ -696,13 +719,12 @@ export function activate(context: vscode.ExtensionContext) {
     }),
     vscode.commands.registerCommand('capibaraPet.switchPet', async () => {
       const c = vscode.workspace.getConfiguration('capibaraPet');
-      const next = c.get<string>('pet', 'capybara') === 'condor' ? 'capybara' : 'condor';
-      await c.update('pet', next, vscode.ConfigurationTarget.Global);
+      await setSetting('pet', c.get<string>('pet', 'capybara') === 'condor' ? 'capybara' : 'condor');
       await vscode.commands.executeCommand('capibaraPet.view.focus');
     }),
     vscode.commands.registerCommand('capibaraPet.toggle', async () => {
       const c = vscode.workspace.getConfiguration('capibaraPet');
-      await c.update('enabled', !c.get<boolean>('enabled', true), vscode.ConfigurationTarget.Global);
+      await setSetting('enabled', !c.get<boolean>('enabled', true));
     })
   );
 

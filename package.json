@@ -327,7 +327,7 @@
     "vscode:prepublish": "npm run compile",
     "compile": "node ./node_modules/typescript/bin/tsc -p ./",
     "watch": "node ./node_modules/typescript/bin/tsc -watch -p ./",
-    "test": "node ./node_modules/typescript/bin/tsc -p ./ --noEmit && node test/reactions.test.js && node test/smoke.js"
+    "test": "node ./node_modules/typescript/bin/tsc -p ./ --noEmit && node test/reactions.test.js && node test/view.test.js && node test/smoke.js"
   },
   "devDependencies": {
     "@types/vscode": "^1.74.0",

@@ -13,6 +13,13 @@ All notable changes to the **Capibara Pet** extension are documented here.
 - Dragging no longer gets stuck when the mouse button is released outside the panel.
 - Stopping a watcher or a task yourself (Ctrl+C, terminate) no longer scares it with a
   failed build/test bubble.
+- **Switch Pet** and **Toggle** now work when the workspace sets `capibaraPet.pet` or
+  `capibaraPet.enabled`: they change the setting there instead of in the user settings,
+  where the workspace value would override them.
+- The pet no longer resets (back to the start, mid-swim or mid-meal) when you change a
+  setting that doesn't affect the panel (status bar, reactions) or switch the colour
+  theme while the background doesn't follow it.
+- A panel reloaded while hidden stays paused instead of animating in the background.
 
 ## [0.12.0]
 

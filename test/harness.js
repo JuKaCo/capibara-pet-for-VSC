@@ -34,42 +34,66 @@ function extensionModule(vscode) {
 }
 
 /**
+ * Activates the extension against a fake `vscode` and resolves its view.
+ * @param {object} settings   capibaraPet.* values; `update()` writes into it
+ * @param {object} [workspace] capibaraPet.* values set at workspace level (for `inspect()`)
+ * @returns the fake `vscode`, the view, the registered event handlers and commands, the
+ *   settings updates made ([key, value, target]), the messages posted to the webview and
+ *   how many times its HTML was (re)loaded
+ */
+function mountView(settings, workspace = {}) {
+  const on = {}, commands = {}, updates = [], posted = [];
+  const handler = (name) => (f) => { on[name] = f; return {}; };
+  const vscode = {
+    Uri: { joinPath: (b, ...p) => ({ p: path.join(b.p, ...p) }) },
+    workspace: {
+      getConfiguration: () => ({
+        get: (k, d) => (k in settings ? settings[k] : d),
+        inspect: (k) => ({ workspaceValue: workspace[k] }),
+        update: async (k, v, target) => { settings[k] = v; updates.push([k, v, target]); },
+      }),
+      onDidChangeTextDocument: handler('textChange'), onWillSaveTextDocument: handler('willSave'),
+      onDidChangeConfiguration: handler('config'),
+    },
+    window: {
+      activeColorTheme: { kind: 2 },
+      createStatusBarItem: () => ({ show() {}, hide() {} }),
+      onDidChangeTextEditorSelection: handler('selection'), onDidChangeActiveColorTheme: handler('theme'),
+      registerWebviewViewProvider: (id, p) => { provider = p; return {}; },
+    },
+    ColorThemeKind: { Light: 1, Dark: 2, HighContrast: 3 },
+    StatusBarAlignment: {},
+    commands: { registerCommand: (id, f) => { commands[id] = f; return {}; }, executeCommand: async () => {} },
+    languages: { onDidChangeDiagnostics: handler('diagnostics') },
+    debug: { onDidStartDebugSession: handler('debug') },
+    ConfigurationTarget: { Global: 1, Workspace: 2, WorkspaceFolder: 3 },
+  };
+  let provider = null, html = '', loads = 0;
+  extensionModule(vscode).activate({ extensionUri: { p: ROOT }, subscriptions: [] });
+  const view = {
+    visible: true,
+    webview: {
+      cspSource: 'file:',
+      asWebviewUri: (u) => 'file:///' + u.p.replace(/\\/g, '/'),
+      get html() { return html; },
+      set html(h) { html = h; loads++; },
+      onDidReceiveMessage(f) { on.message = f; },
+      postMessage(m) { posted.push(m); },
+    },
+    onDidChangeVisibility(f) { on.visibility = f; },
+  };
+  provider.resolveWebviewView(view);
+  return { vscode, view, on, commands, updates, posted, loads: () => loads };
+}
+
+/**
  * @param {object} settings  capibaraPet.* values (e.g. { pet: 'condor', background: 'night' })
  * @param {string} [extraHead] HTML injected at the start of <head> (e.g. a Date override)
  * @param {string} [extraBody] HTML injected before </body> (test scripts)
  * @returns {string} the page
  */
 function renderHtml(settings, extraHead = '', extraBody = '') {
-  const vscode = {
-    Uri: { joinPath: (b, ...p) => ({ p: path.join(b.p, ...p) }) },
-    workspace: {
-      getConfiguration: () => ({ get: (k, d) => (k in settings ? settings[k] : d) }),
-      onDidChangeTextDocument: () => ({}), onWillSaveTextDocument: () => ({}), onDidChangeConfiguration: () => ({}),
-    },
-    window: {
-      activeColorTheme: { kind: 2 },
-      createStatusBarItem: () => ({ show() {}, hide() {} }),
-      onDidChangeTextEditorSelection: () => ({}), onDidChangeActiveColorTheme: () => ({}),
-      registerWebviewViewProvider: (id, p) => { provider = p; return {}; },
-    },
-    ColorThemeKind: { Light: 1, Dark: 2, HighContrast: 3 },
-    StatusBarAlignment: {},
-    commands: { registerCommand: () => ({}), executeCommand() {} },
-    languages: { onDidChangeDiagnostics: () => ({}) },
-    debug: { onDidStartDebugSession: () => ({}) },
-    ConfigurationTarget: { Global: 1 },
-  };
-  let provider = null;
-  extensionModule(vscode).activate({ extensionUri: { p: ROOT }, subscriptions: [] });
-  const view = {
-    webview: {
-      cspSource: 'file:',
-      asWebviewUri: (u) => 'file:///' + u.p.replace(/\\/g, '/'),
-      onDidReceiveMessage() {},
-    },
-    onDidChangeVisibility() {},
-  };
-  provider.resolveWebviewView(view);
+  const { view } = mountView(settings);
   const stub = '<script>window.acquireVsCodeApi=()=>({postMessage(){}});</script>';
   return view.webview.html
     .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/s, '') // file:// test pages
@@ -93,4 +117,4 @@ function findBrowser() {
   return candidates.find((c) => fs.existsSync(c)) || null;
 }
 
-module.exports = { ROOT, renderHtml, findBrowser };
+module.exports = { ROOT, mountView, renderHtml, findBrowser };

@@ -38,11 +38,11 @@ function extensionModule(vscode) {
  * @param {object} settings   capibaraPet.* values; `update()` writes into it
  * @param {object} [workspace] capibaraPet.* values set at workspace level (for `inspect()`)
  * @returns the fake `vscode`, the view, the registered event handlers and commands, the
- *   settings updates made ([key, value, target]), the messages posted to the webview and
- *   how many times its HTML was (re)loaded
+ *   settings updates made ([key, value, target]), the messages posted to the webview, the
+ *   diagnostics per URI (editable) and how many times its HTML was (re)loaded
  */
 function mountView(settings, workspace = {}) {
-  const on = {}, commands = {}, updates = [], posted = [];
+  const on = {}, commands = {}, updates = [], posted = [], diagnostics = {};
   const handler = (name) => (f) => { on[name] = f; return {}; };
   const vscode = {
     Uri: { joinPath: (b, ...p) => ({ p: path.join(b.p, ...p) }) },
@@ -64,7 +64,11 @@ function mountView(settings, workspace = {}) {
     ColorThemeKind: { Light: 1, Dark: 2, HighContrast: 3 },
     StatusBarAlignment: {},
     commands: { registerCommand: (id, f) => { commands[id] = f; return {}; }, executeCommand: async () => {} },
-    languages: { onDidChangeDiagnostics: handler('diagnostics') },
+    languages: {
+      onDidChangeDiagnostics: handler('diagnostics'),
+      getDiagnostics: (uri) => diagnostics[uri.toString()] || [],
+    },
+    DiagnosticSeverity: { Error: 0, Warning: 1 },
     debug: { onDidStartDebugSession: handler('debug') },
     ConfigurationTarget: { Global: 1, Workspace: 2, WorkspaceFolder: 3 },
   };
@@ -83,7 +87,7 @@ function mountView(settings, workspace = {}) {
     onDidChangeVisibility(f) { on.visibility = f; },
   };
   provider.resolveWebviewView(view);
-  return { vscode, view, on, commands, updates, posted, loads: () => loads };
+  return { vscode, view, on, commands, updates, posted, diagnostics, loads: () => loads };
 }
 
 /**

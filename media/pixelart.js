@@ -2119,9 +2119,11 @@
       },
       // A puff of dust at the pet's feet (the condor touching down).
       puff(p) { if (anim) { dust(Object.assign({}, p, { bottom: 4, alt: 0 }), 6); } },
-      // The condor's rock: centre x and the CSS bottom offset of its top, or null.
+      // Rising air for the condor to circle in: the x (CSS px) of a dust devil, or null.
       thermal() { return habitat === 'andes' ? thermalX() : null; },
+      // The chick's nest on the rock ({ x: CSS px }), or null.
       nest() { return habitat === 'andes' && ground && ground.nest ? { x: ground.nest.x * PX } : null; },
+      // The condor's rock: centre x and the CSS bottom offset of its top, or null.
       perch() {
         if (habitat !== 'andes' || !perchSpot || !scenic) { return null; }
         return { x: perchSpot.x * PX, bottom: (H - perchSpot.y) * PX };

@@ -10,7 +10,6 @@ tsconfig.json
 *.md
 !README.md
 !CHANGELOG.md
-sprite-*.md
 docs/**
 tools/**
 art/**

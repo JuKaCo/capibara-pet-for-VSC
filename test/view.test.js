@@ -1,6 +1,7 @@
 // Unit test for the view wiring in src/extension.ts: the webview only reloads when the
-// page would change, a page loaded while hidden starts paused, and the Switch Pet /
-// Toggle commands write their setting where it takes effect. No build, no VS Code needed.
+// page would change, a page loaded while hidden starts paused, the Switch Pet / Toggle
+// commands write their setting where it takes effect, and errors scare the pet once per
+// file. No build, no VS Code needed.
 'use strict';
 const { mountView } = require('./harness');
 
@@ -48,6 +49,25 @@ const check = (label, ok, detail) => {
   await ws.commands['capibaraPet.toggle']();
   check('workspace-level settings: written to the workspace', JSON.stringify(ws.updates) ===
     JSON.stringify([['pet', 'capybara', 2], ['enabled', false, 2]]), ws.updates);
+
+  // --- errors: scared when the file you're on enters an error state, tracked per file
+  const d = mountView({});
+  const uri = (p) => ({ toString: () => 'file:///' + p });
+  const A = uri('a.ts'), B = uri('b.ts');
+  const ERR = [{ severity: 0 }], WARN = [{ severity: 1 }];
+  const focus = (u) => { d.vscode.window.activeTextEditor = { document: { uri: u } }; };
+  const diag = (...uris) => { d.posted.length = 0; d.on.diagnostics({ uris }); return d.posted.filter((p) => p.type === 'scared').length; };
+  focus(A); d.diagnostics[A] = WARN;
+  check('warnings only: calm', diag(A) === 0);
+  d.diagnostics[A] = ERR;
+  check('active file gets an error: scared', diag(A) === 1);
+  check('same errors re-published: no repeat', diag(A) === 0);
+  d.diagnostics[B] = ERR;
+  check('error in another file: calm', diag(B) === 0);
+  focus(B); d.diagnostics[B] = []; diag(B); focus(A);
+  check('back to a file that already had errors: no repeat', diag(A) === 0);
+  d.diagnostics[A] = []; diag(A); d.diagnostics[A] = ERR;
+  check('fixed, then broken again: scared', diag(A) === 1);
 
   console.log(fails ? `\nview: ${fails} FAILED` : '\nview: all passed');
   process.exit(fails ? 1 : 0);

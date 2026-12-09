@@ -20,12 +20,17 @@ All notable changes to the **Capibara Pet** extension are documented here.
   setting that doesn't affect the panel (status bar, reactions) or switch the colour
   theme while the background doesn't follow it.
 - A panel reloaded while hidden stays paused instead of animating in the background.
+- Errors are tracked per file: switching back to a file that already had errors, or
+  diagnostics being re-published, no longer scares the pet again.
 
 ### Development
 - `@types/vscode` is pinned to 1.74, the oldest supported VS Code, so the type check
   catches any newer API used by mistake. The Node version is declared (`engines.node`
   `>=18`, `.nvmrc` with 24, which CI also uses), and `package-lock.json` is back in sync
   with `package.json`.
+- The pet's behaviour moved out of a template string in `src/extension.ts` into its own
+  file, `media/pet.js`, which reads its settings from a JSON block in the page.
+- The sprite prompts (`sprite-*.md`) moved from the repo root to `art/prompts/`.
 
 ## [0.12.0]
 

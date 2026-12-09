@@ -31,6 +31,10 @@ All notable changes to the **Capibara Pet** extension are documented here.
 - The pet's behaviour moved out of a template string in `src/extension.ts` into its own
   file, `media/pet.js`, which reads its settings from a JSON block in the page.
 - The sprite prompts (`sprite-*.md`) moved from the repo root to `art/prompts/`.
+- `test/extension.test.js` (formerly `view.test.js`) covers how editor events reach the
+  pet (typing, saves, cursor moves, errors, debugging), the commands, the status bar and
+  pausing while hidden. In CI, the smoke test now fails instead of skipping when no
+  browser is found.
 
 ## [0.12.0]
 

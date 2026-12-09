@@ -39,10 +39,12 @@ function extensionModule(vscode) {
  * @param {object} [workspace] capibaraPet.* values set at workspace level (for `inspect()`)
  * @returns the fake `vscode`, the view, the registered event handlers and commands, the
  *   settings updates made ([key, value, target]), the messages posted to the webview, the
- *   diagnostics per URI (editable) and how many times its HTML was (re)loaded
+ *   diagnostics per URI (editable), the status bar item and how many times the view's
+ *   HTML was (re)loaded
  */
 function mountView(settings, workspace = {}) {
   const on = {}, commands = {}, updates = [], posted = [], diagnostics = {};
+  const statusBar = { text: '', tooltip: '', visible: false, show() { this.visible = true; }, hide() { this.visible = false; } };
   const handler = (name) => (f) => { on[name] = f; return {}; };
   const vscode = {
     Uri: { joinPath: (b, ...p) => ({ p: path.join(b.p, ...p) }) },
@@ -57,12 +59,14 @@ function mountView(settings, workspace = {}) {
     },
     window: {
       activeColorTheme: { kind: 2 },
-      createStatusBarItem: () => ({ show() {}, hide() {} }),
+      activeTextEditor: undefined,
+      createStatusBarItem: () => statusBar,
       onDidChangeTextEditorSelection: handler('selection'), onDidChangeActiveColorTheme: handler('theme'),
       registerWebviewViewProvider: (id, p) => { provider = p; return {}; },
     },
     ColorThemeKind: { Light: 1, Dark: 2, HighContrast: 3 },
     StatusBarAlignment: {},
+    TextDocumentSaveReason: { Manual: 1, AfterDelay: 2, FocusOut: 3 },
     commands: { registerCommand: (id, f) => { commands[id] = f; return {}; }, executeCommand: async () => {} },
     languages: {
       onDidChangeDiagnostics: handler('diagnostics'),
@@ -87,7 +91,7 @@ function mountView(settings, workspace = {}) {
     onDidChangeVisibility(f) { on.visibility = f; },
   };
   provider.resolveWebviewView(view);
-  return { vscode, view, on, commands, updates, posted, diagnostics, loads: () => loads };
+  return { vscode, view, on, commands, updates, posted, diagnostics, statusBar, loads: () => loads };
 }
 
 /**

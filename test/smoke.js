@@ -12,8 +12,9 @@ const { renderHtml, findBrowser } = require('./harness');
 
 const browser = findBrowser();
 if (!browser) {
-  console.log('smoke: no Chrome/Edge/Chromium found (set CHROME_PATH) — skipped');
-  process.exit(0);
+  // Locally it's optional; in CI a missing browser must not pass as a green run.
+  console.log(`smoke: no Chrome/Edge/Chromium found (set CHROME_PATH) — ${process.env.CI ? 'FAILED' : 'skipped'}`);
+  process.exit(process.env.CI ? 1 : 0);
 }
 
 const PETS = ['capybara', 'condor'];

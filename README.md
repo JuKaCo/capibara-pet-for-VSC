@@ -1,8 +1,8 @@
 # 🐾 Capibara Pet
 
-[![Version](https://img.shields.io/visual-studio-marketplace/v/JuanCarlosCondori.capibara-pet?label=Marketplace&color=8a2be2)](https://marketplace.visualstudio.com/items?itemName=JuanCarlosCondori.capibara-pet)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/JuanCarlosCondori.capibara-pet?color=blue)](https://marketplace.visualstudio.com/items?itemName=JuanCarlosCondori.capibara-pet)
-[![Rating](https://img.shields.io/visual-studio-marketplace/r/JuanCarlosCondori.capibara-pet?color=gold)](https://marketplace.visualstudio.com/items?itemName=JuanCarlosCondori.capibara-pet&ssr=false#review-details)
+[![Version](https://vsmarketplacebadges.dev/version-short/JuanCarlosCondori.capibara-pet.svg?label=Marketplace&color=8a2be2)](https://marketplace.visualstudio.com/items?itemName=JuanCarlosCondori.capibara-pet)
+[![Installs](https://vsmarketplacebadges.dev/installs-short/JuanCarlosCondori.capibara-pet.svg?color=blue)](https://marketplace.visualstudio.com/items?itemName=JuanCarlosCondori.capibara-pet)
+[![Rating](https://vsmarketplacebadges.dev/rating-star/JuanCarlosCondori.capibara-pet.svg?color=gold)](https://marketplace.visualstudio.com/items?itemName=JuanCarlosCondori.capibara-pet&ssr=false#review-details)
 [![Open VSX](https://img.shields.io/open-vsx/v/JuanCarlosCondori/capibara-pet?label=Open%20VSX&color=c160ef)](https://open-vsx.org/extension/JuanCarlosCondori/capibara-pet)
 [![Open VSX Downloads](https://img.shields.io/open-vsx/dt/JuanCarlosCondori/capibara-pet?label=Open%20VSX%20downloads&color=c160ef)](https://open-vsx.org/extension/JuanCarlosCondori/capibara-pet)
 [![Tests](https://github.com/JuKaCo/capibara-pet-for-VSC/actions/workflows/test.yml/badge.svg)](https://github.com/JuKaCo/capibara-pet-for-VSC/actions/workflows/test.yml)

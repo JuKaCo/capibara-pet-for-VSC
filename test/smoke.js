@@ -35,7 +35,7 @@ const DRIVER = `<script>
   setTimeout(() => { // drag the pet and drop it near the ground
     const p = document.getElementById('pet'), r = document.getElementById('stage').getBoundingClientRect();
     p.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: r.left + 120, clientY: r.bottom - 5 }));
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: r.left + 120, clientY: r.bottom - 5, buttons: 1 }));
     window.dispatchEvent(new MouseEvent('mouseup'));
   }, 11500);
   setInterval(() => {

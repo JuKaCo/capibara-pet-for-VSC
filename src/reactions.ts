@@ -95,13 +95,18 @@ export function classifyCommand(cmd: string): string {
   return TEST_NAME.test(name) ? 'tests' : BUILD_NAME.test(name) ? 'build' : '';
 }
 
+// Exit codes of a run you stopped yourself (Ctrl+C on a watcher, a killed task):
+// SIGINT / SIGTERM in POSIX shells (128 + n), STATUS_CONTROL_C_EXIT on Windows.
+const INTERRUPTED = new Set([130, 143, 0xC000013A, 0xC000013A | 0]);
+export const interrupted = (code: number) => INTERRUPTED.has(code);
+
 function result(label: string, ok: boolean, notify: Notify) {
   notify(ok ? 'celebrate' : 'scared', `${label} ${ok ? '✓' : '✗'}`);
 }
 
 export function watchTasks(notify: Notify, subs: vscode.Disposable[]) {
   subs.push(vscode.tasks.onDidEndTaskProcess((e) => {
-    if (e.exitCode === undefined || !enabled('reactToTasks')) { return; }
+    if (e.exitCode === undefined || interrupted(e.exitCode) || !enabled('reactToTasks')) { return; }
     const task = e.execution.task;
     if (task.isBackground) { return; } // watchers: their exit is not a result
     const label = task.group === vscode.TaskGroup.Test ? 'tests'
@@ -113,7 +118,7 @@ export function watchTasks(notify: Notify, subs: vscode.Disposable[]) {
   // Commands typed in the integrated terminal (needs shell integration, VS Code 1.93+).
   if (typeof vscode.window.onDidEndTerminalShellExecution === 'function') {
     subs.push(vscode.window.onDidEndTerminalShellExecution((e) => {
-      if (e.exitCode === undefined || !enabled('reactToTasks')) { return; }
+      if (e.exitCode === undefined || interrupted(e.exitCode) || !enabled('reactToTasks')) { return; }
       const label = classifyCommand(e.execution.commandLine.value);
       if (label) { result(label, e.exitCode === 0, notify); }
     }));

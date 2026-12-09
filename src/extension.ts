@@ -580,8 +580,17 @@ ${sounds ? `<script nonce="${nonce}" src="${this.uri(webview, 'chiptune.js')}"><
     document.body.classList.add('dragging');
     e.preventDefault();
   });
+  // Ends a drag; \`dropped\` is false when the button was released outside the panel
+  // (no mouseup reached us, and no click will follow either).
+  function endDrag(dropped) {
+    dragging = false;
+    if (!dropped) { moved = false; }
+    document.body.classList.remove('dragging');
+    if (KIND === 'condor' && C.alt < 8) { C.mode = 'ground'; C.alt = 0; C.ground = 160; if (lastP) { pix.puff(lastP); } }
+  }
   window.addEventListener('mousemove', (e) => {
     if (!dragging) { return; }
+    if (e.buttons === 0) { endDrag(false); return; } // released outside the webview
     moved = true;
     const r = stage.getBoundingClientRect();
     const max = Math.max(0, stage.clientWidth - PET);
@@ -593,10 +602,7 @@ ${sounds ? `<script nonce="${nonce}" src="${this.uri(webview, 'chiptune.js')}"><
     }
   });
   window.addEventListener('mouseup', () => {
-    if (!dragging) { return; }
-    dragging = false;
-    document.body.classList.remove('dragging');
-    if (KIND === 'condor' && C.alt < 8) { C.mode = 'ground'; C.alt = 0; C.ground = 160; if (lastP) { pix.puff(lastP); } }
+    if (dragging) { endDrag(true); }
   });
 
   window.addEventListener('message', (e) => {
@@ -703,8 +709,17 @@ export function activate(context: vscode.ExtensionContext) {
   let lastLine = -1;
   let hadErrors = false;
   context.subscriptions.push(
-    vscode.workspace.onDidChangeTextDocument(() => provider.notify('typing')),
-    vscode.workspace.onDidSaveTextDocument(() => provider.notify('celebrate')),
+    // Only real typing: edits to the document in the active editor. Output panels,
+    // background documents of other extensions and dirty-state-only events don't count.
+    vscode.workspace.onDidChangeTextDocument((e) => {
+      if (e.contentChanges.length === 0 || e.document.uri.scheme === 'output') { return; }
+      if (e.document !== vscode.window.activeTextEditor?.document) { return; }
+      provider.notify('typing');
+    }),
+    // Only saves you make yourself (Ctrl+S, Save All…), not auto-save.
+    vscode.workspace.onWillSaveTextDocument((e) => {
+      if (e.reason === vscode.TextDocumentSaveReason.Manual) { provider.notify('celebrate'); }
+    }),
     vscode.window.onDidChangeTextEditorSelection((e) => {
       const line = e.selections[0]?.active.line ?? -1;
       if (line !== lastLine) { lastLine = line; provider.notify('jump'); }

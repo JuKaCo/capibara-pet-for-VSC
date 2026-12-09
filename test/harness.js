@@ -44,7 +44,7 @@ function renderHtml(settings, extraHead = '', extraBody = '') {
     Uri: { joinPath: (b, ...p) => ({ p: path.join(b.p, ...p) }) },
     workspace: {
       getConfiguration: () => ({ get: (k, d) => (k in settings ? settings[k] : d) }),
-      onDidChangeTextDocument: () => ({}), onDidSaveTextDocument: () => ({}), onDidChangeConfiguration: () => ({}),
+      onDidChangeTextDocument: () => ({}), onWillSaveTextDocument: () => ({}), onDidChangeConfiguration: () => ({}),
     },
     window: {
       activeColorTheme: { kind: 2 },

@@ -2,6 +2,18 @@
 
 All notable changes to the **Capibara Pet** extension are documented here.
 
+## [Unreleased]
+
+### Fixed
+- The pet only runs when **you** type: edits in the active editor count, but output
+  panels and other extensions' background documents no longer keep it awake, so it
+  gets its coffee breaks and naps again.
+- **Auto-save** no longer makes it celebrate every second: only saves you make yourself
+  (Ctrl+S, Save All…) do.
+- Dragging no longer gets stuck when the mouse button is released outside the panel.
+- Stopping a watcher or a task yourself (Ctrl+C, terminate) no longer scares it with a
+  failed build/test bubble.
+
 ## [0.12.0]
 
 ### Added

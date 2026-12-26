@@ -228,9 +228,12 @@ Using **Cursor, Windsurf, VSCodium** or another editor based on Open VSX? It's t
 ```bash
 npm install
 npm test          # type-check, unit tests and a headless-Chrome smoke test of the webview
+npm run package   # build capibara-pet-<version>.vsix, to install or test locally
 ```
 
-Press `F5` in VS Code to try the extension in a new window (it needs Node 18 or newer). `npm test` runs the real webview for both pets in every time of day and weather and fails on any JavaScript error; it needs Chrome, Edge or Chromium (set `CHROME_PATH` to pick one) and runs on every push in GitHub Actions.
+Press `F5` in VS Code to try the extension in a new window (it needs Node 22 or newer). `npm test` runs the real webview for both pets in every time of day and weather and fails on any JavaScript error or misbehaviour; it needs Chrome, Edge or Chromium (set `CHROME_PATH` to pick one) and runs on every push in GitHub Actions.
+
+**Releasing:** bump `version` in `package.json`, give it a `## [x.y.z]` section in `CHANGELOG.md`, commit, then push a matching tag: `git tag vx.y.z && git push origin vx.y.z`. The `release` workflow tests and packages it, then publishes the same `.vsix` to the VS Code Marketplace and Open VSX (both by trusted publishing, no tokens) and a GitHub release.
 
 The demo GIFs are recorded from the real webview too: `node tools/demo-gif.js` (condor) or `node tools/demo-gif.js capybara` write `docs/<pet>.gif`. This also needs Python with Pillow (`pip install pillow`).
 

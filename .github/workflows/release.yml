@@ -1,0 +1,110 @@
+# Publishes a release when a version tag is pushed:
+#
+#   git tag v0.12.2 && git push origin v0.12.2
+#
+# It checks the tag against package.json and the CHANGELOG, runs the tests, packages the
+# .vsix once and publishes that same file to the VS Code Marketplace and Open VSX (both by
+# trusted publishing: no token stored anywhere) and a GitHub release with the CHANGELOG
+# notes. Each target is its own job, so a failed one can be re-run alone.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    outputs:
+      vsix: ${{ steps.pack.outputs.vsix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Check the tag against package.json and the CHANGELOG
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match the package.json version ($VERSION)"; exit 1
+          fi
+          if ! grep -q "^## \[$VERSION\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [$VERSION]' section"; exit 1
+          fi
+      # The runner image ships Google Chrome, which the smoke test needs.
+      - run: npm test
+      - name: Package
+        id: pack
+        run: |
+          npx vsce package
+          echo "vsix=$(ls *.vsix)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: '*.vsix'
+          if-no-files-found: error
+
+  marketplace:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Trusted Publishing: GitHub's OIDC token is exchanged for a short-lived Marketplace
+      # credential. Needs a policy for this repo and workflow file on the publisher's
+      # Trusted Publishing tab at https://marketplace.visualstudio.com/manage
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+      - run: npx vsce publish --oidc --packagePath "${{ needs.package.outputs.vsix }}"
+
+  openvsx:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Trusted publishing: ovsx exchanges GitHub's OIDC token (no access token is given).
+      # Needs this repo and workflow file as a trusted publisher of the namespace on
+      # https://open-vsx.org (user settings > Trusted Publishers).
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+      - run: npx ovsx publish --trusted-publishing "${{ needs.package.outputs.vsix }}"
+
+  github-release:
+    needs: [package, marketplace, openvsx]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+      - name: Create the release with this version's CHANGELOG notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { on = 1; next } /^## \[/ { if (on) exit } on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" "${{ needs.package.outputs.vsix }}" --title "$GITHUB_REF_NAME" --notes-file notes.md

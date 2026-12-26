@@ -293,8 +293,6 @@
   function start() { if (!timer) { timer = setInterval(KIND === 'condor' ? condorTick : tick, TICK); } }
   function stop() { if (timer) { clearInterval(timer); timer = null; } }
   start();
-  vscodeApi.postMessage({ type: 'ready' }); // the extension pauses us if the view is hidden
-
   // Click the pet: a little hop and a pixel heart floating up.
   function heart() { pix.heart(lastP || { x: snap(x), face: dir }); }
 
@@ -386,4 +384,8 @@
       bubble(PETS[Math.floor(Math.random() * PETS.length)]);
     }
   });
+
+  // Listening: the extension now sends what's waiting (an order given while the page was
+  // loading) and pauses us if the view is hidden.
+  vscodeApi.postMessage({ type: 'ready' });
 })();

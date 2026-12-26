@@ -65,10 +65,18 @@ const SHEETS: { [s: string]: SheetCfg } = {
   sleep: { n: 2, dur: 1.70 },
 };
 
+// Messages from commands that ask the pet to do something (kept for a page still loading).
+const ORDERS = new Set(['pet', 'feed', 'swim']);
+
 class CapibaraViewProvider implements vscode.WebviewViewProvider {
   public static readonly viewId = 'capibaraPet.view';
   private view?: vscode.WebviewView;
   private sig = ''; // the current page without its nonce, to skip reloads that change nothing
+  // Messages only reach a page that has loaded (it says 'ready'). An order given before
+  // that (Pet, Feed, Swim: e.g. right after the view was shown) waits for it; the latest
+  // one wins. Editor activity in the meantime is dropped: it's stale by then.
+  private ready = false;
+  private pending?: { type: string; text?: string };
   public onState?: (s: string) => void;
   public onWorld?: (w: { mode: string; weather: string; season: string; holiday: string }) => void;
 
@@ -82,13 +90,18 @@ class CapibaraViewProvider implements vscode.WebviewViewProvider {
     };
     this.render(view.webview, true);
     // Closed (hidden from its menu, or the pet turned off): forget it until it's shown again.
-    view.onDidDispose(() => { if (this.view === view) { this.view = undefined; } });
+    view.onDidDispose(() => { if (this.view === view) { this.view = undefined; this.ready = false; } });
     // Pause the animation loop while the view is not visible (saves CPU/battery).
     view.onDidChangeVisibility(() => this.notify(view.visible ? 'resume' : 'pause'));
     // The webview reports its current mood so the status bar can mirror it.
     view.webview.onDidReceiveMessage((m) => {
-      // A page (re)loaded while the view is hidden starts paused.
-      if (m && m.type === 'ready' && !view.visible) { this.notify('pause'); }
+      if (m && m.type === 'ready' && this.view === view) {
+        this.ready = true;
+        if (!view.visible) { this.notify('pause'); } // a page (re)loaded while hidden starts paused
+        const order = this.pending;
+        this.pending = undefined;
+        if (order) { this.notify(order.type, order.text); }
+      }
       if (m && m.type === 'state' && this.onState) { this.onState(m.s); }
       if (m && m.type === 'world' && this.onWorld) { this.onWorld(m.w); }
     });
@@ -96,7 +109,8 @@ class CapibaraViewProvider implements vscode.WebviewViewProvider {
 
   // `text`, when given, replaces the default speech bubble of that reaction.
   notify(type: string, text?: string) {
-    this.view?.webview.postMessage({ type, text });
+    if (this.view && this.ready) { this.view.webview.postMessage({ type, text }); }
+    else if (ORDERS.has(type)) { this.pending = { type, text }; }
   }
 
   // Rebuild the webview when settings or the theme change so size/speed/timings apply
@@ -116,6 +130,7 @@ class CapibaraViewProvider implements vscode.WebviewViewProvider {
     const sig = html.split(nonce).join('');
     if (!force && sig === this.sig) { return; }
     this.sig = sig;
+    this.ready = false; // until the new page says it's listening
     webview.html = html;
   }
 

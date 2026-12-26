@@ -143,6 +143,26 @@ const check = (label, ok, detail) => {
   check('pet shown: no question, just focus', on.messages.shown.length === 0 &&
     same(on.executed, ['capibaraPet.view.focus']), on.messages.shown);
 
+  // --- an order given while the page is loading waits for it (the latest wins); editor
+  // activity meanwhile is stale and dropped
+  const ld = mountView({}, {}, { manualReady: true });
+  const types = () => ld.posted.map((p) => p.type);
+  const cursor = (line) => ld.on.selection({ selections: [{ active: { line } }] });
+  await ld.commands['capibaraPet.swim']();
+  await ld.commands['capibaraPet.feed']();
+  cursor(4);
+  check('loading: nothing sent yet', ld.posted.length === 0, ld.posted);
+  ld.on.message({ type: 'ready' });
+  check('ready: the latest order arrives, stale activity dropped', same(types(), ['feed']), types());
+  ld.posted.length = 0; cursor(9);
+  check('after ready: messages go straight through', same(types(), ['jump']), types());
+  ld.posted.length = 0;
+  await ld.vscode.workspace.getConfiguration().update('size', 126); // reloads the page
+  await ld.commands['capibaraPet.pet']();
+  check('reloading: the order waits again', ld.posted.length === 0, ld.posted);
+  ld.view.visible = false; ld.on.message({ type: 'ready' });
+  check('reloaded while hidden: paused, then the order', same(types(), ['pause', 'pet']), types());
+
   // --- status bar: mirrors the mood, the name and the pet's little world
   const sb = mountView({ name: 'Kapi' });
   check('status bar shown at start', sb.statusBar.visible && sb.statusBar.text === '🦫 🚶', sb.statusBar);

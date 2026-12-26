@@ -37,12 +37,14 @@ function extensionModule(vscode) {
  * Activates the extension against a fake `vscode` and resolves its view.
  * @param {object} settings   capibaraPet.* values; `update()` writes into it
  * @param {object} [workspace] capibaraPet.* values set at workspace level (for `inspect()`)
+ * @param {object} [opts] `manualReady: true` to have the test send the page's 'ready'
+ *   message itself (by default every page that runs the pet says it as soon as it loads)
  * @returns the fake `vscode`, the view, the registered event handlers and commands, the
  *   settings updates made ([key, value, target]), the messages posted to the webview, the
  *   diagnostics per URI (editable), the status bar item, the info messages shown (set
  *   `answer` to the button to pick) and how many times the view's HTML was (re)loaded
  */
-function mountView(settings, workspace = {}) {
+function mountView(settings, workspace = {}, opts = {}) {
   const on = {}, commands = {}, updates = [], posted = [], diagnostics = {};
   const messages = { shown: [], answer: undefined };
   const statusBar = { text: '', tooltip: '', visible: false, show() { this.visible = true; }, hide() { this.visible = false; } };
@@ -53,7 +55,10 @@ function mountView(settings, workspace = {}) {
       getConfiguration: () => ({
         get: (k, d) => (k in settings ? settings[k] : d),
         inspect: (k) => ({ workspaceValue: workspace[k] }),
-        update: async (k, v, target) => { settings[k] = v; updates.push([k, v, target]); },
+        update: async (k, v, target) => { // like VS Code: the change is announced
+          settings[k] = v; updates.push([k, v, target]);
+          if (on.config) { on.config({ affectsConfiguration: (s) => ('capibaraPet.' + k).startsWith(s) }); }
+        },
       }),
       onDidChangeTextDocument: handler('textChange'), onWillSaveTextDocument: handler('willSave'),
       onDidSaveTextDocument: handler('didSave'),
@@ -92,14 +97,19 @@ function mountView(settings, workspace = {}) {
       cspSource: 'file:',
       asWebviewUri: (u) => 'file:///' + u.p.replace(/\\/g, '/'),
       get html() { return html; },
-      set html(h) { html = h; loads++; },
+      set html(h) { html = h; loads++; pageLoaded(); },
       onDidReceiveMessage(f) { on.message = f; },
       postMessage(m) { posted.push(m); },
     },
     onDidChangeVisibility(f) { on.visibility = f; },
     onDidDispose(f) { on.dispose = f; },
   };
+  // Like the real page: once loaded (and only if it runs the pet), it says it's listening.
+  function pageLoaded() {
+    if (!opts.manualReady && on.message && html.includes('pet-config')) { on.message({ type: 'ready' }); }
+  }
   provider.resolveWebviewView(view);
+  pageLoaded(); // the first page loads before the extension starts listening to it
   return { vscode, view, on, commands, executed, updates, posted, diagnostics, statusBar, messages, loads: () => loads };
 }
 

@@ -13,6 +13,8 @@ All notable changes to the **Capibara Pet** extension are documented here.
   fails.
 - With the pet hidden (`capibaraPet.enabled` off), its panel is hidden too instead of
   staying empty; *Show*, *Pet*, *Feed*, *Swim* and *Switch Pet* offer to show it again.
+- *Pet*, *Feed* and *Swim* are no longer lost when the panel is still loading (just
+  shown, or reloaded after a setting changed): the order waits until the pet is ready.
 - Closing a Git repository (or its folder) stops watching it.
 
 ### Development

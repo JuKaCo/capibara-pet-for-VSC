@@ -22,6 +22,7 @@
   },
   "activationEvents": ["onStartupFinished"],
   "main": "./out/extension.js",
+  "l10n": "./l10n",
   "contributes": {
     "views": {
       "explorer": [
@@ -30,7 +31,8 @@
           "id": "capibaraPet.view",
           "name": "Capibara",
           "icon": "media/pet-icon.svg",
-          "visibility": "visible"
+          "visibility": "visible",
+          "when": "config.capibaraPet.enabled"
         }
       ]
     },

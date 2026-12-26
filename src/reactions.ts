@@ -22,6 +22,7 @@ interface GitRepository {
 interface GitAPI {
   repositories: GitRepository[];
   onDidOpenRepository: vscode.Event<GitRepository>;
+  onDidCloseRepository?: vscode.Event<GitRepository>;
 }
 
 export async function watchGit(notify: Notify, subs: vscode.Disposable[]) {
@@ -34,7 +35,16 @@ export async function watchGit(notify: Notify, subs: vscode.Disposable[]) {
     return; // Git disabled or unavailable: just no Git reactions
   }
 
+  // Each open repository's listeners, dropped when it's closed (or on deactivation).
+  const watched = new Map<GitRepository, vscode.Disposable[]>();
+  const unwatch = (repo: GitRepository) => {
+    watched.get(repo)?.forEach((d) => d.dispose());
+    watched.delete(repo);
+  };
   const watch = (repo: GitRepository) => {
+    unwatch(repo); // opened again: don't listen twice
+    const listeners: vscode.Disposable[] = [];
+    watched.set(repo, listeners);
     const snap = () => {
       const h = repo.state.HEAD;
       return {
@@ -45,9 +55,9 @@ export async function watchGit(notify: Notify, subs: vscode.Disposable[]) {
     let prev = snap();
     const hasCommitEvent = typeof repo.onDidCommit === 'function';
     if (repo.onDidCommit) {
-      subs.push(repo.onDidCommit(() => { if (enabled('reactToGit')) { notify('celebrate', 'commit!'); } }));
+      listeners.push(repo.onDidCommit(() => { if (enabled('reactToGit')) { notify('celebrate', 'commit!'); } }));
     }
-    subs.push(repo.state.onDidChange(() => {
+    listeners.push(repo.state.onDidChange(() => {
       const cur = snap();
       if (enabled('reactToGit')) {
         if (cur.conflicts > 0 && prev.conflicts === 0) {
@@ -66,6 +76,8 @@ export async function watchGit(notify: Notify, subs: vscode.Disposable[]) {
 
   api.repositories.forEach(watch);
   subs.push(api.onDidOpenRepository(watch));
+  if (api.onDidCloseRepository) { subs.push(api.onDidCloseRepository(unwatch)); }
+  subs.push({ dispose: () => [...watched.keys()].forEach(unwatch) });
 }
 
 // --- Tasks and terminal commands ---------------------------------------------

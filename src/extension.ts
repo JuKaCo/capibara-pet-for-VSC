@@ -81,6 +81,8 @@ class CapibaraViewProvider implements vscode.WebviewViewProvider {
       localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media')],
     };
     this.render(view.webview, true);
+    // Closed (hidden from its menu, or the pet turned off): forget it until it's shown again.
+    view.onDidDispose(() => { if (this.view === view) { this.view = undefined; } });
     // Pause the animation loop while the view is not visible (saves CPU/battery).
     view.onDidChangeVisibility(() => this.notify(view.visible ? 'resume' : 'pause'));
     // The webview reports its current mood so the status bar can mirror it.
@@ -292,6 +294,19 @@ async function setSetting(key: string, value: unknown) {
   await c.update(key, value, inWorkspace ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global);
 }
 
+// Brings the pet's view up. With the pet hidden (capibaraPet.enabled off) the view itself
+// is hidden too, so it offers to show the pet first. Resolves false if it stays hidden.
+async function showView(): Promise<boolean> {
+  if (!vscode.workspace.getConfiguration('capibaraPet').get<boolean>('enabled', true)) {
+    const show = vscode.l10n.t('Show it');
+    const pick = await vscode.window.showInformationMessage(vscode.l10n.t('Your pet is hidden.'), show);
+    if (pick !== show) { return false; }
+    await setSetting('enabled', true);
+  }
+  await vscode.commands.executeCommand('capibaraPet.view.focus');
+  return true;
+}
+
 export function activate(context: vscode.ExtensionContext) {
   const provider = new CapibaraViewProvider(context.extensionUri);
 
@@ -332,25 +347,21 @@ export function activate(context: vscode.ExtensionContext) {
       provider,
       { webviewOptions: { retainContextWhenHidden: true } }
     ),
-    vscode.commands.registerCommand('capibaraPet.show', () =>
-      vscode.commands.executeCommand('capibaraPet.view.focus')),
+    vscode.commands.registerCommand('capibaraPet.show', () => showView()),
+    // These make sure the view is visible so the pet always reacts.
     vscode.commands.registerCommand('capibaraPet.pet', async () => {
-      // Make sure the view is visible so the pet always reacts.
-      await vscode.commands.executeCommand('capibaraPet.view.focus');
-      provider.notify('pet');
+      if (await showView()) { provider.notify('pet'); }
     }),
     vscode.commands.registerCommand('capibaraPet.swim', async () => {
-      await vscode.commands.executeCommand('capibaraPet.view.focus');
-      provider.notify('swim');
+      if (await showView()) { provider.notify('swim'); }
     }),
     vscode.commands.registerCommand('capibaraPet.feed', async () => {
-      await vscode.commands.executeCommand('capibaraPet.view.focus');
-      provider.notify('feed');
+      if (await showView()) { provider.notify('feed'); }
     }),
     vscode.commands.registerCommand('capibaraPet.switchPet', async () => {
       const c = vscode.workspace.getConfiguration('capibaraPet');
       await setSetting('pet', c.get<string>('pet', 'capybara') === 'condor' ? 'capybara' : 'condor');
-      await vscode.commands.executeCommand('capibaraPet.view.focus');
+      await showView();
     }),
     vscode.commands.registerCommand('capibaraPet.toggle', async () => {
       const c = vscode.workspace.getConfiguration('capibaraPet');
@@ -360,6 +371,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   let lastLine = -1;
   const errored = new Set<string>(); // files (URIs) that currently have errors
+  const manualSaves = new Set<string>(); // files being saved by hand (Ctrl+S, Save All…)
   context.subscriptions.push(
     // Only real typing: edits to the document in the active editor. Output panels,
     // background documents of other extensions and dirty-state-only events don't count.
@@ -368,9 +380,15 @@ export function activate(context: vscode.ExtensionContext) {
       if (e.document !== vscode.window.activeTextEditor?.document) { return; }
       provider.notify('typing');
     }),
-    // Only saves you make yourself (Ctrl+S, Save All…), not auto-save.
+    // Only saves you make yourself (Ctrl+S, Save All…), not auto-save, and only once the
+    // file was actually written: the reason is known before the save, the outcome after.
     vscode.workspace.onWillSaveTextDocument((e) => {
-      if (e.reason === vscode.TextDocumentSaveReason.Manual) { provider.notify('celebrate'); }
+      const key = e.document.uri.toString();
+      if (e.reason === vscode.TextDocumentSaveReason.Manual) { manualSaves.add(key); }
+      else { manualSaves.delete(key); } // a failed manual save must not count for this one
+    }),
+    vscode.workspace.onDidSaveTextDocument((doc) => {
+      if (manualSaves.delete(doc.uri.toString())) { provider.notify('celebrate'); }
     }),
     vscode.window.onDidChangeTextEditorSelection((e) => {
       const line = e.selections[0]?.active.line ?? -1;

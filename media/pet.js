@@ -334,8 +334,9 @@
     bubble(yuzu ? (KIND === 'condor' ? 'chullo!' : 'yuzu!') : PETS[Math.floor(Math.random() * PETS.length)]);
   });
 
-  // Drag the capybara horizontally with the mouse.
+  // Drag the capybara horizontally with the mouse (the condor anywhere), left button only.
   pet.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) { return; }
     dragging = true; moved = false; active();
     document.body.classList.add('dragging');
     e.preventDefault();

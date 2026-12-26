@@ -7,7 +7,7 @@ const fs = require('fs'), Module = require('module');
 
 function emitter() {
   const ls = [];
-  const ev = (f) => { ls.push(f); return { dispose() {} }; };
+  const ev = (f) => { ls.push(f); return { dispose() { const i = ls.indexOf(f); if (i >= 0) { ls.splice(i, 1); } } }; };
   ev.fire = (x) => ls.forEach((f) => f(x));
   return ev;
 }
@@ -16,9 +16,10 @@ const taskEnd = emitter(), shellEnd = emitter();
 const TaskGroup = { Build: { id: 'build' }, Test: { id: 'test' } };
 const repoState = { HEAD: { name: 'main', commit: 'a1', ahead: 0, upstream: {} }, mergeChanges: [], onDidChange: emitter() };
 const fakeRepo = { state: repoState, onDidCommit: emitter() };
+const repoOpened = emitter(), repoClosed = emitter();
 const vscode = {
   workspace: { getConfiguration: () => ({ get: (k, d) => (k in cfg ? cfg[k] : d) }) },
-  extensions: { getExtension: () => ({ isActive: true, exports: { getAPI: () => ({ repositories: [fakeRepo], onDidOpenRepository: emitter() }) } }) },
+  extensions: { getExtension: () => ({ isActive: true, exports: { getAPI: () => ({ repositories: [fakeRepo], onDidOpenRepository: repoOpened, onDidCloseRepository: repoClosed }) } }) },
   tasks: { onDidEndTaskProcess: taskEnd },
   TaskGroup,
   window: { onDidEndTerminalShellExecution: shellEnd },
@@ -101,6 +102,10 @@ console.log('classifier: ' + Object.keys(cases).length + ' cases checked');
   expect('conflict still there: no repeat', []);
   repoState.mergeChanges = []; change();
   expect('conflict resolved: quiet', []);
+  repoClosed.fire(fakeRepo); fakeRepo.onDidCommit.fire(); H.name = 'main'; change();
+  expect('repository closed: no more reactions', []);
+  repoOpened.fire(fakeRepo); repoOpened.fire(fakeRepo); fakeRepo.onDidCommit.fire();
+  expect('reopened (even twice): reacts once', ['celebrate:commit!']);
   cfg.reactToGit = false; fakeRepo.onDidCommit.fire();
   expect('reactToGit off', []);
   console.log(fails ? `\nreactions: ${fails} FAILED` : '\nreactions: all passed');

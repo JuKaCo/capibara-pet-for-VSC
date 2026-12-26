@@ -22,10 +22,16 @@ const MODES = ['scene', 'sunset', 'night', 'transparent'];
 const WEATHERS = ['clear', 'rain', 'snow', 'fog'];
 const EVENTS = ['typing', 'jump', 'pet', 'celebrate', 'scared', 'swim', 'feed', 'poke', 'typing', 'celebrate'];
 
-// Runs in the page: reports errors and whether the scene canvas has anything drawn.
+// Runs in the page: reports errors and whether the scene canvas has anything drawn. Under
+// headless Chrome's virtual time, ResizeObserver and requestAnimationFrame only fire when
+// a frame happens to be drawn, so stand-ins make them deterministic: the driver reports
+// size changes itself, and animation frames become 16 ms timers.
 const PROBE = `<script>
   window.__errs = [];
   window.addEventListener('error', (e) => window.__errs.push(e.message));
+  window.__resized = [];
+  window.ResizeObserver = class { constructor(cb) { window.__resized.push(cb); } observe() {} disconnect() {} };
+  window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 16);
 </script>`;
 const DRIVER = `<script>
   // Make the random things (birds, ducks, llamas, dust devils, fireworks…) happen early.
@@ -33,6 +39,25 @@ const DRIVER = `<script>
   ${JSON.stringify(EVENTS)}.forEach((t, i) =>
     setTimeout(() => window.postMessage({ type: t, text: i % 3 ? '' : 'x' }, '*'), 800 + i * 900));
   setTimeout(() => { const st = document.getElementById('stage'); for (let i = 0; i < 5; i++) { st.click(); } }, 6000);
+  setTimeout(() => { // mouse: the right button doesn't drag; a drag released outside the panel ends
+    const p = document.getElementById('pet'), dragging = () => document.body.classList.contains('dragging');
+    p.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 2 }));
+    if (dragging()) { window.__errs.push('check: the right button started a drag'); }
+    p.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 60, clientY: 60, buttons: 0 }));
+    if (dragging()) { window.__errs.push('check: a drag released outside the panel did not end'); }
+  }, 11000);
+  setTimeout(() => { // resizing: the Andes (slow to build) wait for the size to settle; all end up the right size
+    const cfg = JSON.parse(document.getElementById('pet-config').textContent);
+    const st = document.getElementById('stage'), sc = document.getElementById('scene'), w0 = sc.width;
+    const slow = cfg.kind === 'condor' && cfg.mode !== 'none';
+    [700, 640, 600, 560].forEach((w, i) => setTimeout(() => { st.style.width = w + 'px'; window.__resized.forEach((cb) => cb([])); }, i * 50));
+    setTimeout(() => { if (slow && sc.width !== w0) { window.__errs.push('check: the Andes were rebuilt mid-resize'); } }, 180);
+    setTimeout(() => {
+      const want = Math.ceil(st.clientWidth / cfg.px);
+      if (sc.width !== want) { window.__errs.push('check: scenery ' + sc.width + ' px wide after resizing, want ' + want); }
+    }, 900);
+  }, 12500);
   setTimeout(() => { // drag the pet and drop it near the ground
     const p = document.getElementById('pet'), r = document.getElementById('stage').getBoundingClientRect();
     p.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));

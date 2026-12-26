@@ -2042,7 +2042,11 @@
         c.style.width = W * PX + 'px';
         c.style.height = H * PX + 'px';
       }
-      if (scenic) { build(); }
+      if (scenic) {
+        const t0 = performance.now();
+        build();
+        if (performance.now() - t0 > SLOW_BUILD_MS) { slowBuild = true; }
+      }
       parts = []; fxDirty = false;
       if (swimmer) {
         if (swimMax < swimMin) { swimmer = null; } // the lake no longer fits
@@ -2051,10 +2055,15 @@
       drawScene(last);
     }
 
-    let raf = 0;
+    // While the panel is being resized: a quick scenery (the lake) is rebuilt every frame;
+    // a slow one (the Andes take 40-250 ms) only once the size has stopped changing, so
+    // dragging the panel's edge stays smooth. Meanwhile the old scenery stays put.
+    const SLOW_BUILD_MS = 16, SETTLE_MS = 150;
+    let raf = 0, settle = 0, slowBuild = false;
     if (window.ResizeObserver) {
       new ResizeObserver(() => {
-        if (!raf) { raf = requestAnimationFrame(() => { raf = 0; resize(); }); }
+        if (slowBuild) { clearTimeout(settle); settle = setTimeout(resize, SETTLE_MS); }
+        else if (!raf) { raf = requestAnimationFrame(() => { raf = 0; resize(); }); }
       }).observe(stage);
     }
     resize();

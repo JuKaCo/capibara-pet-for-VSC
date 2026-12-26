@@ -92,11 +92,16 @@ const check = (label, ok, detail) => {
   check('output panel: ignored', same(got, []), got);
   e.vscode.window.activeTextEditor = { document: doc };
 
-  const save = (reason) => () => e.on.willSave({ document: doc, reason });
-  got = sent(save(1));
+  const willSave = (reason) => e.on.willSave({ document: doc, reason });
+  const didSave = () => e.on.didSave(doc);
+  got = sent(() => { willSave(1); didSave(); });
   check('manual save: celebrate', same(got, ['celebrate']), got);
-  got = sent(save(2)).concat(sent(save(3)));
+  got = sent(() => { willSave(2); didSave(); willSave(3); didSave(); });
   check('auto-save (after delay / focus out): ignored', same(got, []), got);
+  got = sent(() => willSave(1));
+  check('manual save not written yet (or failed): no celebration', same(got, []), got);
+  got = sent(() => { willSave(2); didSave(); });
+  check('…and the next auto-save of that file still does not count', same(got, []), got);
 
   const select = (line) => () => e.on.selection({ selections: [{ active: { line } }] });
   got = [select(3), select(3), select(7)].map((f) => sent(f)[0]);
@@ -116,6 +121,27 @@ const check = (label, ok, detail) => {
   e.view.visible = false; got = sent(() => e.on.visibility());
   e.view.visible = true; got = got.concat(sent(() => e.on.visibility()));
   check('hidden pauses, shown resumes', same(got, ['pause', 'resume']), got);
+
+  // --- a closed view (hidden from its menu, or the pet turned off) gets no more messages
+  e.on.dispose();
+  got = sent(edit(doc));
+  check('disposed view: nothing posted', same(got, []), got);
+
+  // --- with the pet hidden, the commands offer to show it first
+  const off = mountView({ enabled: false });
+  await off.commands['capibaraPet.pet']();
+  check('pet hidden: asks first', same(off.messages.shown, [['Your pet is hidden.', 'Show it']]), off.messages.shown);
+  check('…dismissed: stays hidden, nothing sent', off.updates.length === 0 && off.executed.length === 0 &&
+    off.posted.length === 0, { updates: off.updates, executed: off.executed, posted: off.posted });
+  off.messages.answer = 'Show it';
+  await off.commands['capibaraPet.feed']();
+  check('…"Show it": turned on, view focused, fed', same(off.updates, [['enabled', true, 1]]) &&
+    same(off.executed, ['capibaraPet.view.focus']) && same(off.posted.map((p) => p.type), ['feed']),
+    { updates: off.updates, executed: off.executed, posted: off.posted });
+  const on = mountView({});
+  await on.commands['capibaraPet.show']();
+  check('pet shown: no question, just focus', on.messages.shown.length === 0 &&
+    same(on.executed, ['capibaraPet.view.focus']), on.messages.shown);
 
   // --- status bar: mirrors the mood, the name and the pet's little world
   const sb = mountView({ name: 'Kapi' });

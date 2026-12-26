@@ -2,6 +2,24 @@
 
 All notable changes to the **Capibara Pet** extension are documented here.
 
+## [Unreleased]
+
+### Fixed
+- **Resizing the panel with the condor** is smooth again: the Andes (40–250 ms to paint,
+  depending on the panel's size) are repainted once the size stops changing, not on
+  every frame of the drag. The capybara's lake, quick to paint, still follows live.
+- The right mouse button no longer starts dragging the pet.
+- A save only makes it celebrate once the file is actually written, not when the save
+  fails.
+- With the pet hidden (`capibaraPet.enabled` off), its panel is hidden too instead of
+  staying empty; *Show*, *Pet*, *Feed*, *Swim* and *Switch Pet* offer to show it again.
+- Closing a Git repository (or its folder) stops watching it.
+
+### Development
+- The smoke test checks behaviour as well as errors: right-click, a drag released
+  outside the panel, and resizing (the Andes wait for the size to settle; every scenery
+  ends up the right size).
+
 ## [0.12.1]
 
 ### Fixed

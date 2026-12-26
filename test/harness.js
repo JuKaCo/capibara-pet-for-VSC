@@ -39,11 +39,12 @@ function extensionModule(vscode) {
  * @param {object} [workspace] capibaraPet.* values set at workspace level (for `inspect()`)
  * @returns the fake `vscode`, the view, the registered event handlers and commands, the
  *   settings updates made ([key, value, target]), the messages posted to the webview, the
- *   diagnostics per URI (editable), the status bar item and how many times the view's
- *   HTML was (re)loaded
+ *   diagnostics per URI (editable), the status bar item, the info messages shown (set
+ *   `answer` to the button to pick) and how many times the view's HTML was (re)loaded
  */
 function mountView(settings, workspace = {}) {
   const on = {}, commands = {}, updates = [], posted = [], diagnostics = {};
+  const messages = { shown: [], answer: undefined };
   const statusBar = { text: '', tooltip: '', visible: false, show() { this.visible = true; }, hide() { this.visible = false; } };
   const handler = (name) => (f) => { on[name] = f; return {}; };
   const vscode = {
@@ -55,19 +56,25 @@ function mountView(settings, workspace = {}) {
         update: async (k, v, target) => { settings[k] = v; updates.push([k, v, target]); },
       }),
       onDidChangeTextDocument: handler('textChange'), onWillSaveTextDocument: handler('willSave'),
+      onDidSaveTextDocument: handler('didSave'),
       onDidChangeConfiguration: handler('config'),
     },
     window: {
       activeColorTheme: { kind: 2 },
       activeTextEditor: undefined,
       createStatusBarItem: () => statusBar,
+      showInformationMessage: async (msg, ...items) => { messages.shown.push([msg, ...items]); return messages.answer; },
       onDidChangeTextEditorSelection: handler('selection'), onDidChangeActiveColorTheme: handler('theme'),
       registerWebviewViewProvider: (id, p) => { provider = p; return {}; },
     },
     ColorThemeKind: { Light: 1, Dark: 2, HighContrast: 3 },
+    l10n: { t: (s) => s },
     StatusBarAlignment: {},
     TextDocumentSaveReason: { Manual: 1, AfterDelay: 2, FocusOut: 3 },
-    commands: { registerCommand: (id, f) => { commands[id] = f; return {}; }, executeCommand: async () => {} },
+    commands: {
+      registerCommand: (id, f) => { commands[id] = f; return {}; },
+      executeCommand: async (id) => { executed.push(id); },
+    },
     languages: {
       onDidChangeDiagnostics: handler('diagnostics'),
       getDiagnostics: (uri) => diagnostics[uri.toString()] || [],
@@ -77,6 +84,7 @@ function mountView(settings, workspace = {}) {
     ConfigurationTarget: { Global: 1, Workspace: 2, WorkspaceFolder: 3 },
   };
   let provider = null, html = '', loads = 0;
+  const executed = [];
   extensionModule(vscode).activate({ extensionUri: { p: ROOT }, subscriptions: [] });
   const view = {
     visible: true,
@@ -89,9 +97,10 @@ function mountView(settings, workspace = {}) {
       postMessage(m) { posted.push(m); },
     },
     onDidChangeVisibility(f) { on.visibility = f; },
+    onDidDispose(f) { on.dispose = f; },
   };
   provider.resolveWebviewView(view);
-  return { vscode, view, on, commands, updates, posted, diagnostics, statusBar, loads: () => loads };
+  return { vscode, view, on, commands, executed, updates, posted, diagnostics, statusBar, messages, loads: () => loads };
 }
 
 /**

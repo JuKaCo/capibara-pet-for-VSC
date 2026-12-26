@@ -2,7 +2,7 @@
 
 All notable changes to the **Capibara Pet** extension are documented here.
 
-## [Unreleased]
+## [0.12.2]
 
 ### Fixed
 - **Resizing the panel with the condor** is smooth again: the Andes (40–250 ms to paint,
@@ -18,6 +18,12 @@ All notable changes to the **Capibara Pet** extension are documented here.
 - Closing a Git repository (or its folder) stops watching it.
 
 ### Development
+- **Releases are published from GitHub Actions**: pushing a `v*` tag tests and packages
+  the extension and publishes the same `.vsix` to the VS Code Marketplace and Open VSX
+  (both by trusted publishing: no token stored anywhere) and a GitHub release with the
+  CHANGELOG notes.
+  `@vscode/vsce` and `ovsx` are pinned dev dependencies (`npm run package` builds the
+  `.vsix`), and development now needs Node 22 or newer, as they do.
 - The smoke test checks behaviour as well as errors: right-click, a drag released
   outside the panel, and resizing (the Andes wait for the size to settle; every scenery
   ends up the right size).

@@ -1,4 +1,7 @@
 {
   "Your pet is hidden.": "Tu mascota está oculta.",
-  "Show it": "Mostrarla"
+  "Show it": "Mostrarla",
+  "Open Settings": "Abrir configuración",
+  "Set your city in the Capibara Pet settings to get the real weather.": "Escribe tu ciudad en la configuración de Capibara Pet para ver el clima real.",
+  "Capibara Pet couldn't find \"{0}\". Try a nearby city, add the country (\"La Paz, Bolivia\") or use coordinates (\"-16.5, -68.15\").": "Capibara Pet no encontró \"{0}\". Prueba con una ciudad cercana, agrega el país (\"La Paz, Bolivia\") o usa coordenadas (\"-16.5, -68.15\")."
 }

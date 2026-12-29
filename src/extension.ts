@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { watchGit, watchTasks } from './reactions';
+import { LiveWeather, watchRealWeather } from './weather';
 
 // Capibara Pet — a mascot living in a docked panel (webview).
 // Spritesheet animation with CSS steps() (flicker-free). Drag the panel to the
@@ -77,6 +78,7 @@ class CapibaraViewProvider implements vscode.WebviewViewProvider {
   // one wins. Editor activity in the meantime is dropped: it's stale by then.
   private ready = false;
   private pending?: { type: string; text?: string };
+  private weather: LiveWeather | null = null; // the real weather, re-sent to every new page
   public onState?: (s: string) => void;
   public onWorld?: (w: { mode: string; weather: string; season: string; holiday: string }) => void;
 
@@ -98,6 +100,7 @@ class CapibaraViewProvider implements vscode.WebviewViewProvider {
       if (m && m.type === 'ready' && this.view === view) {
         this.ready = true;
         if (!view.visible) { this.notify('pause'); } // a page (re)loaded while hidden starts paused
+        if (this.weather) { this.post({ type: 'weather', w: this.weather }); }
         const order = this.pending;
         this.pending = undefined;
         if (order) { this.notify(order.type, order.text); }
@@ -109,8 +112,20 @@ class CapibaraViewProvider implements vscode.WebviewViewProvider {
 
   // `text`, when given, replaces the default speech bubble of that reaction.
   notify(type: string, text?: string) {
-    if (this.view && this.ready) { this.view.webview.postMessage({ type, text }); }
-    else if (ORDERS.has(type)) { this.pending = { type, text }; }
+    if (!this.post({ type, text }) && ORDERS.has(type)) { this.pending = { type, text }; }
+  }
+
+  // The real weather for the scenery, or null for its made-up one.
+  setWeather(w: LiveWeather | null) {
+    this.weather = w;
+    this.post({ type: 'weather', w });
+  }
+
+  // Sends to the page if it's listening; false if it isn't (yet).
+  private post(m: { type: string } & Record<string, unknown>): boolean {
+    if (!this.view || !this.ready) { return false; }
+    void this.view.webview.postMessage(m);
+    return true;
   }
 
   // Rebuild the webview when settings or the theme change so size/speed/timings apply
@@ -330,7 +345,7 @@ export function activate(context: vscode.ExtensionContext) {
   statusBar.command = 'capibaraPet.show';
   context.subscriptions.push(statusBar);
 
-  let lastMood = 'walk', worldTip = '';
+  let lastMood = 'walk', worldTip = '', realPlace = '';
   const updateStatusBar = (s: string) => {
     lastMood = s;
     const c = vscode.workspace.getConfiguration('capibaraPet');
@@ -346,12 +361,16 @@ export function activate(context: vscode.ExtensionContext) {
   };
   provider.onState = updateStatusBar;
   // The tooltip also tells the weather and season of the pet's little world.
+  let lastWorld: Parameters<NonNullable<typeof provider.onWorld>>[0] | undefined;
   provider.onWorld = (w) => {
+    lastWorld = w;
     const sky: { [k: string]: string } = { clear: w.mode === 'night' ? '🌙' : '☀️', cloudy: '☁️', rain: '🌧️', storm: '⛈️', fog: '🌫️', snow: '❄️' };
     const season: { [k: string]: string } = { spring: '🌸', summer: '🌿', autumn: '🍂', winter: '⛄' };
     const holiday: { [k: string]: string } = { halloween: ' 🎃', christmas: ' 🎄', newyear: ' 🎆', willkakuti: ' 🌄' };
+    // With the real weather: where it is, and where it comes from (Open-Meteo's CC BY licence).
+    const where = realPlace ? ` in ${realPlace} (Open-Meteo)` : '';
     worldTip = w.mode === 'none' ? '' :
-      ` · ${sky[w.weather] || ''} ${w.weather} · ${season[w.season] || ''} ${w.season}${holiday[w.holiday] || ''}`;
+      ` · ${sky[w.weather] || ''} ${w.weather}${where} · ${season[w.season] || ''} ${w.season}${holiday[w.holiday] || ''}`;
     updateStatusBar(lastMood);
   };
   updateStatusBar(lastMood);
@@ -438,6 +457,17 @@ export function activate(context: vscode.ExtensionContext) {
   const notify = (type: string, text?: string) => provider.notify(type, text);
   watchTasks(notify, context.subscriptions);
   void watchGit(notify, context.subscriptions);
+
+  // The real weather (capibaraPet.weather "real"), for the scenery and the tooltip.
+  watchRealWeather({
+    state: context.globalState,
+    lang: vscode.env.language,
+    onChange: (w) => {
+      realPlace = w ? w.place : '';
+      provider.setWeather(w);
+      if (lastWorld) { provider.onWorld?.(lastWorld); }
+    },
+  }, context.subscriptions);
 }
 
 export function deactivate() {}

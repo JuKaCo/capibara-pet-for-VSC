@@ -75,7 +75,8 @@ Tweak the pet from **Settings** (`Ctrl+,` / `Cmd+,`) → search for "Capibara Pe
 | Setting | Default | What it does |
 |---------|:-------:|--------------|
 | `capibaraPet.background` | `time` | Follow the time of day, always day / sunset / night, day or night by theme, a solid colour, or transparent. |
-| `capibaraPet.weather` | `auto` | Automatic (changes every few hours), or always clear, cloudy, rain, storm, fog or snow. |
+| `capibaraPet.weather` | `auto` | Automatic (changes every few hours), the **real weather** at your city (`real`), or always clear, cloudy, rain, storm, fog or snow. |
+| `capibaraPet.location` | | Your city for the real weather: `La Paz` (the largest one by that name), `La Paz, Bolivia`, or coordinates such as `-16.5, -68.15`. |
 | `capibaraPet.seasons` | `true` | Seasonal touches and holiday surprises. |
 | `capibaraPet.hemisphere` | `auto` | North or south, for the seasons and the moon (`auto` guesses from your time zone). |
 
@@ -136,6 +137,8 @@ You can also pin one with `scene`, `sunset` or `night`.
 </p>
 
 The weather changes by itself every few hours (`capibaraPet.weather`): clear skies, clouds, rain rippling the lake, a storm with lightning behind the hills, morning fog — and in winter, snow with white hills and a **frozen lake** (no swimming then!).
+
+**Real weather:** set `capibaraPet.weather` to `real` and `capibaraPet.location` to your city, and the sky shows the weather outside your window, updated every half hour. With `time`, day and night also follow your city's real sunrise and sunset instead of fixed hours. The status bar tooltip says where the weather comes from. Offline, or if the city can't be found, it goes back to the made-up weather.
 
 ### Seasons and holidays
 
@@ -221,6 +224,7 @@ Using **Cursor, Windsurf, VSCodium** or another editor based on Open VSX? It's t
 ## Notes
 
 - No runtime dependencies and no configuration needed — it just works.
+- It makes no network requests, except with the real weather on: then only `capibaraPet.location` is sent to [Open-Meteo](https://open-meteo.com), at most every half hour. No account, key or IP-based location.
 - The pet lives in a webview panel (VS Code does not allow floating overlays on top of the editor), with a transparent background so it blends with your theme.
 
 ## Development
@@ -240,6 +244,8 @@ The demo GIFs are recorded from the real webview too: `node tools/demo-gif.js` (
 ## Credits
 
 Made with care by Juan Carlos Condori. Pixel-art capybara sprites.
+
+The real weather comes from [Open-Meteo.com](https://open-meteo.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 ## License
 

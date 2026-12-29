@@ -369,6 +369,7 @@
     // Pause/resume the loop when the view is hidden/shown (saves CPU).
     if (m.type === 'pause') { stop(); document.body.classList.add('paused'); return; }
     if (m.type === 'resume') { start(); document.body.classList.remove('paused'); return; }
+    if (m.type === 'weather') { pix.live(m.w); return; } // the real weather (not editor activity)
     if (KIND === 'condor' && (m.type === 'swim' || m.type === 'feed')) { bubble('?'); return; }
     if (m.type === 'swim') { stopMeal(); if (!goSwim()) { bubble('?'); } return; }
     if (m.type === 'feed') { goFeed(); return; }

@@ -308,8 +308,20 @@
     }),
   };
 
-  // Local time -> palette. Dawn (6-7 h) reuses the warm sunset light.
-  function phaseNow() {
+  // Local time -> palette. Dawn (6-7 h) reuses the warm sunset light. With the real sun
+  // ({ sunrise, sunset } in epoch ms, from the real weather) the light follows it instead:
+  // dawn around sunrise, dusk from just before sunset to an hour after. Times from an
+  // earlier day (offline) are moved to today: the sun's hours barely change day to day.
+  function phaseNow(sun) {
+    if (sun && sun.sunrise && sun.sunset && sun.sunset > sun.sunrise) {
+      const DAY = 864e5, MIN = 6e4, now = Date.now();
+      const k = Math.round((now - (sun.sunrise + sun.sunset) / 2) / DAY);
+      const rise = sun.sunrise + k * DAY, set = sun.sunset + k * DAY;
+      if (now >= rise - 40 * MIN && now < rise + 30 * MIN) { return 'sunset'; }
+      if (now >= rise + 30 * MIN && now < set - 30 * MIN) { return 'scene'; }
+      if (now >= set - 30 * MIN && now < set + 60 * MIN) { return 'sunset'; }
+      return 'night';
+    }
     const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
     if (h >= 7 && h < 17.5) { return 'scene'; }
     if ((h >= 6 && h < 7) || (h >= 17.5 && h < 19.5)) { return 'sunset'; }
@@ -579,13 +591,17 @@
   function create(o) {
     const PX = o.px, stage = o.stage, anim = !o.reduced;
     const byTime = o.mode === 'time';
-    const baseMode = () => (byTime ? phaseNow() : PAL[o.mode] ? o.mode : 'none');
+    // The real weather (o.weather 'real'): set from outside with live(); until it comes
+    // (or offline) the made-up 'auto' weather stands in.
+    const real = o.weather === 'real';
+    let liveWx = null;
+    const baseMode = () => (byTime ? phaseNow(real ? liveWx : null) : PAL[o.mode] ? o.mode : 'none');
     function worldNow() {
       const d = new Date(), south = southern(o.hemisphere), seasons = o.seasons !== false;
       const season = seasons ? seasonAt(d, south) : 'summer';
       return {
         season, south, holiday: seasons ? holidayAt(d) : '', day: d.toDateString(),
-        weather: weatherAt(d, o.weather || 'auto', season), moon: moonPhase(d),
+        weather: real && liveWx ? liveWx.weather : weatherAt(d, o.weather || 'auto', season), moon: moonPhase(d),
         dawn: byTime && d.getHours() < 12, // the 'sunset' light in the morning is dawn
       };
     }
@@ -2136,6 +2152,12 @@
       perch() {
         if (habitat !== 'andes' || !perchSpot || !scenic) { return null; }
         return { x: perchSpot.x * PX, bottom: (H - perchSpot.y) * PX };
+      },
+      // The real weather ({ weather, sunrise, sunset }), or null for the made-up one. The
+      // scenery picks it up on the next frame (rebuilt only if something changed).
+      live(w) {
+        liveWx = w && WEATHERS.indexOf(w.weather) >= 0 ? w : null;
+        clock = 850;
       },
       // Easter egg: a mandarin on the head.
       orange() { orangeWait = 40; },

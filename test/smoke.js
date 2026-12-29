@@ -101,6 +101,45 @@ for (const pet of PETS) {
     }
   }
 }
+// The real weather (sent by the extension): the world follows it, the real sunset turns the
+// light, and null brings the made-up weather back — on a day whose made-up weather is clear.
+const REAL = `<script>
+  window.__out = [];
+  window.acquireVsCodeApi = () => ({ postMessage: (m) => window.__out.push(m) });
+  const D = Date, fixed = new D(2026, 0, 10, 12, 0).getTime(); // noon
+  Date = class extends D { constructor(...a) { super(...(a.length ? a : [fixed + (performance.now() | 0)])); } static now() { return fixed + (performance.now() | 0); } };
+</script>`;
+const REAL_DRIVER = DRIVER + `<script>
+  const H = 3600e3, noon = Date.now(), last = () => window.__out.filter((m) => m.type === 'world').pop();
+  const want = (label, f) => { const w = last(); if (!w || !f(w.w)) { window.__errs.push('check: ' + label + ' ' + JSON.stringify(w && w.w)); } };
+  setTimeout(() => window.postMessage({ type: 'weather', w: { weather: 'snow', sunrise: noon - 5 * H, sunset: noon + 5 * H, place: 'X' } }, '*'), 500);
+  setTimeout(() => want('the real snow', (w) => w.weather === 'snow' && w.mode === 'scene'), 1500);
+  setTimeout(() => window.postMessage({ type: 'weather', w: { weather: 'storm', sunrise: noon - 10 * H, sunset: noon - 2 * H, place: 'X' } }, '*'), 2000);
+  setTimeout(() => want('a real night after the real sunset', (w) => w.weather === 'storm' && w.mode === 'night'), 3000);
+  setTimeout(() => window.postMessage({ type: 'weather', w: { weather: 'hail' } }, '*'), 3500);
+  setTimeout(() => want('an unknown sky: the made-up weather', (w) => w.weather !== 'hail' && w.mode === 'scene'), 4500);
+  setTimeout(() => window.postMessage({ type: 'weather', w: null }, '*'), 5000);
+  setTimeout(() => want('null: the made-up weather and fixed hours', (w) => w.weather !== 'storm' && w.mode === 'scene'), 6000);
+</script>`;
+for (const pet of PETS) {
+  runs++;
+  const file = path.join(dir, `${pet}-real.html`);
+  fs.writeFileSync(file, renderHtml({ pet, background: 'time', weather: 'real', coffeeAfterSeconds: 2, sleepAfterSeconds: 5 }, PROBE + REAL, REAL_DRIVER));
+  let out = '';
+  try {
+    out = execFileSync(browser, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files',
+      ...(process.env.CI ? ['--no-sandbox'] : []),
+      `--user-data-dir=${path.join(dir, 'profile')}`, '--window-size=900,330', '--virtual-time-budget=16000',
+      '--dump-dom', 'file:///' + file.replace(/\\/g, '/')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 120000 });
+  } catch (e) { out = String(e.stdout || ''); }
+  const m = out.match(/data-result="([^"]*)"/);
+  const res = m ? JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')) : null;
+  const ok = res && res.n === 0 && res.drawn > 0;
+  if (!ok) { failed++; }
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${pet.padEnd(8)} ${'time'.padEnd(11)} real ` +
+    (ok ? '' : `  ${res ? `errors=${res.n} ${res.errors.join(' | ')} drawn=${res.drawn}` : 'no result (page did not run)'}`));
+}
+
 fs.rmSync(dir, { recursive: true, force: true });
 console.log(`\nsmoke: ${runs - failed}/${runs} passed`);
 process.exit(failed ? 1 : 0);

@@ -2,6 +2,21 @@
 
 All notable changes to the **Capibara Pet** extension are documented here.
 
+## [0.13.0]
+
+### Added
+- **Real weather** ([#1](https://github.com/JuKaCo/capibara-pet-for-VSC/issues/1)): set
+  `capibaraPet.weather` to `real` and `capibaraPet.location` to your city (`La Paz`,
+  `La Paz, Bolivia` or coordinates) and the sky shows the weather there, from
+  [Open-Meteo](https://open-meteo.com), updated every half hour and shared by every
+  window. With the `time` background, day and night follow the city's real sunrise and
+  sunset. Offline, or if the city can't be found, it falls back to the made-up weather.
+  Only the location is sent, and only while the real weather is on.
+
+### Development
+- Unit tests for the real weather (`test/weather.test.js`); the smoke test also runs
+  both pets with the real weather.
+
 ## [0.12.2]
 
 ### Fixed

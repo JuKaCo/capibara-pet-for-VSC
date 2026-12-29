@@ -10,11 +10,12 @@ const ROOT = path.resolve(__dirname, '..');
 const ts = require(path.join(ROOT, 'node_modules', 'typescript'));
 
 let compiled = null;
-function extensionModule(vscode) {
+function extensionModule(vscode, weather) {
   const origLoad = Module._load;
   Module._load = function (req, ...rest) {
     if (req === 'vscode') { return vscode; }
     if (req === './reactions') { return { watchGit() {}, watchTasks() {} }; }
+    if (req === './weather') { return { watchRealWeather(o) { weather.onChange = o.onChange; } }; } // tested in weather.test.js
     return origLoad.call(this, req, ...rest);
   };
   try {
@@ -42,7 +43,8 @@ function extensionModule(vscode) {
  * @returns the fake `vscode`, the view, the registered event handlers and commands, the
  *   settings updates made ([key, value, target]), the messages posted to the webview, the
  *   diagnostics per URI (editable), the status bar item, the info messages shown (set
- *   `answer` to the button to pick) and how many times the view's HTML was (re)loaded
+ *   `answer` to the button to pick), how many times the view's HTML was (re)loaded and
+ *   `weather(w)`, which hands the extension a real weather (or null) as weather.ts would
  */
 function mountView(settings, workspace = {}, opts = {}) {
   const on = {}, commands = {}, updates = [], posted = [], diagnostics = {};
@@ -87,10 +89,11 @@ function mountView(settings, workspace = {}, opts = {}) {
     DiagnosticSeverity: { Error: 0, Warning: 1 },
     debug: { onDidStartDebugSession: handler('debug') },
     ConfigurationTarget: { Global: 1, Workspace: 2, WorkspaceFolder: 3 },
+    env: { language: 'en' },
   };
   let provider = null, html = '', loads = 0;
-  const executed = [];
-  extensionModule(vscode).activate({ extensionUri: { p: ROOT }, subscriptions: [] });
+  const executed = [], weather = {};
+  extensionModule(vscode, weather).activate({ extensionUri: { p: ROOT }, subscriptions: [] });
   const view = {
     visible: true,
     webview: {
@@ -110,7 +113,8 @@ function mountView(settings, workspace = {}, opts = {}) {
   }
   provider.resolveWebviewView(view);
   pageLoaded(); // the first page loads before the extension starts listening to it
-  return { vscode, view, on, commands, executed, updates, posted, diagnostics, statusBar, messages, loads: () => loads };
+  return { vscode, view, on, commands, executed, updates, posted, diagnostics, statusBar, messages, loads: () => loads,
+    weather: (w) => weather.onChange(w) };
 }
 
 /**

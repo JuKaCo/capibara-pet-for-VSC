@@ -2,7 +2,7 @@
   "name": "capibara-pet",
   "displayName": "Capibara Pet",
   "description": "%ext.description%",
-  "version": "0.12.2",
+  "version": "0.13.0",
   "publisher": "JuanCarlosCondori",
   "license": "MIT",
   "author": { "name": "Juan Carlos Condori" },
@@ -172,7 +172,8 @@
               "rain",
               "storm",
               "fog",
-              "snow"
+              "snow",
+              "real"
             ],
             "order": 1,
             "enumItemLabels": [
@@ -182,7 +183,8 @@
               "%config.weather.rain.label%",
               "%config.weather.storm.label%",
               "%config.weather.fog.label%",
-              "%config.weather.snow.label%"
+              "%config.weather.snow.label%",
+              "%config.weather.real.label%"
             ],
             "enumDescriptions": [
               "%config.weather.auto.desc%",
@@ -191,14 +193,21 @@
               "%config.weather.rain.desc%",
               "%config.weather.storm.desc%",
               "%config.weather.fog.desc%",
-              "%config.weather.snow.desc%"
+              "%config.weather.snow.desc%",
+              "%config.weather.real.desc%"
             ],
             "markdownDescription": "%config.weather.desc%"
+          },
+          "capibaraPet.location": {
+            "type": "string",
+            "default": "",
+            "order": 2,
+            "markdownDescription": "%config.location.desc%"
           },
           "capibaraPet.seasons": {
             "type": "boolean",
             "default": true,
-            "order": 2,
+            "order": 3,
             "markdownDescription": "%config.seasons.desc%"
           },
           "capibaraPet.hemisphere": {
@@ -209,7 +218,7 @@
               "north",
               "south"
             ],
-            "order": 3,
+            "order": 4,
             "enumItemLabels": [
               "%config.hemisphere.auto.label%",
               "%config.hemisphere.north.label%",
@@ -330,7 +339,7 @@
     "vscode:prepublish": "npm run compile",
     "compile": "node ./node_modules/typescript/bin/tsc -p ./",
     "watch": "node ./node_modules/typescript/bin/tsc -watch -p ./",
-    "test": "node ./node_modules/typescript/bin/tsc -p ./ --noEmit && node test/reactions.test.js && node test/extension.test.js && node test/smoke.js",
+    "test": "node ./node_modules/typescript/bin/tsc -p ./ --noEmit && node test/reactions.test.js && node test/weather.test.js && node test/extension.test.js && node test/smoke.js",
     "package": "vsce package"
   },
   "devDependencies": {

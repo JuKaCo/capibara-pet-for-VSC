@@ -176,6 +176,26 @@ const check = (label, ok, detail) => {
   await sbCfg.update('statusBar', false); sb.on.config({ affectsConfiguration: () => true });
   check('statusBar off: hidden', !sb.statusBar.visible);
 
+  // --- the real weather: sent to the page (now, and again to every new page), named in the
+  // tooltip; it isn't an order, so it doesn't wait in place of one
+  const rw = mountView({ weather: 'real' }, {}, { manualReady: true });
+  const snow = { weather: 'snow', sunrise: 1, sunset: 2, place: 'La Paz, Bolivia' };
+  rw.weather(snow);
+  await rw.commands['capibaraPet.feed']();
+  rw.on.message({ type: 'ready' });
+  check('ready: the weather, then the order', same(rw.posted.map((p) => p.type), ['weather', 'feed']) &&
+    rw.posted[0].w === snow, rw.posted);
+  rw.on.message({ type: 'world', w: { mode: 'scene', weather: 'snow', season: 'winter', holiday: '' } });
+  check('tooltip: where the real weather is', / snow in La Paz, Bolivia \(Open-Meteo\)/.test(rw.statusBar.tooltip), rw.statusBar.tooltip);
+  rw.posted.length = 0; rw.weather(null);
+  check('back to the made-up weather: sent, tooltip without a place', same(rw.posted, [{ type: 'weather', w: null }]) &&
+    !/Open-Meteo/.test(rw.statusBar.tooltip), [rw.posted, rw.statusBar.tooltip]);
+  rw.weather(snow);
+  rw.posted.length = 0;
+  await rw.vscode.workspace.getConfiguration().update('size', 126); // a new page
+  rw.on.message({ type: 'ready' });
+  check('a new page gets the weather again', same(rw.posted.map((p) => p.type), ['weather']), rw.posted);
+
   console.log(fails ? `\nextension: ${fails} FAILED` : '\nextension: all passed');
   process.exit(fails ? 1 : 0);
 })();
